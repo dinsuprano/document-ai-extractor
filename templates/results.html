@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Extraction Results - Document AI Extractor{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h2 class="mb-0">
+                    <i class="fas fa-check-circle me-2"></i>
+                    Information Extracted Successfully
+                </h2>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong><i class="fas fa-file me-1"></i>Original File:</strong> {{ original_filename }}
+                    </div>
+                    <div class="col-md-6">
+                        <strong><i class="fas fa-cog me-1"></i>Extraction Type:</strong> 
+                        <span class="badge bg-primary">{{ extraction_type.title() }}</span>
+                    </div>
+                </div>
+
+                <hr>
+
+                {% if extracted_info.error %}
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Error:</strong> {{ extracted_info.error }}
+                    </div>
+                {% else %}
+                    <div class="extracted-content">
+                        {% if extracted_info.raw_response %}
+                            <!-- If it's a raw response (non-JSON) -->
+                            <h5><i class="fas fa-brain me-2"></i>AI Analysis:</h5>
+                            <div class="bg-light p-3 rounded">
+                                {% if extracted_info.formatted %}
+                                    <pre class="mb-0">{{ extracted_info.formatted }}</pre>
+                                {% else %}
+                                    <pre class="mb-0">{{ extracted_info.raw_response }}</pre>
+                                {% endif %}
+                            </div>
+                        {% else %}
+                            <!-- If it's structured JSON data -->
+                            <h5><i class="fas fa-brain me-2"></i>Extracted Information:</h5>
+                            <div class="row">
+                                {% for key, value in extracted_info.items() %}
+                                    {% if key != 'extraction_type' %}
+                                        <div class="col-md-6 mb-3">
+                                            <div class="card h-100">
+                                                <div class="card-body">
+                                                    <h6 class="card-title text-primary">
+                                                        <i class="fas fa-info-circle me-1"></i>
+                                                        {{ key.replace('_', ' ').title() }}
+                                                    </h6>
+                                                    {% if value is string %}
+                                                        <p class="card-text">{{ value }}</p>
+                                                    {% elif value is sequence and value is not string %}
+                                                        <ul class="list-unstyled">
+                                                            {% for item in value %}
+                                                                <li><i class="fas fa-chevron-right me-1 text-muted"></i>{{ item }}</li>
+                                                            {% endfor %}
+                                                        </ul>
+                                                    {% elif value is mapping %}
+                                                        {% for subkey, subvalue in value.items() %}
+                                                            <p><strong>{{ subkey.replace('_', ' ').title() }}:</strong> {{ subvalue }}</p>
+                                                        {% endfor %}
+                                                    {% else %}
+                                                        <p class="card-text">{{ value }}</p>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                <hr>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <a href="{{ url_for('index') }}" class="btn btn-primary">
+                            <i class="fas fa-upload me-1"></i>Upload Another Document
+                        </a>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <button class="btn btn-outline-secondary" onclick="copyToClipboard()">
+                            <i class="fas fa-copy me-1"></i>Copy Results
+                        </button>
+                        <button class="btn btn-outline-success" onclick="downloadResults()">
+                            <i class="fas fa-download me-1"></i>Download Results
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function copyToClipboard() {
+        const extractedContent = document.querySelector('.extracted-content').innerText;
+        navigator.clipboard.writeText(extractedContent).then(function() {
+            // Show success message
+            const btn = event.target.closest('button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check me-1"></i>Copied!';
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-success');
+            
+            setTimeout(function() {
+                btn.innerHTML = originalText;
+                btn.classList.remove('btn-success');
+                btn.classList.add('btn-outline-secondary');
+            }, 2000);
+        });
+    }
+
+    function downloadResults() {
+        const extractedContent = document.querySelector('.extracted-content').innerText;
+        const filename = '{{ original_filename }}' + '_analysis.txt';
+        
+        const element = document.createElement('a');
+        element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(extractedContent));
+        element.setAttribute('download', filename);
+        element.style.display = 'none';
+        document.body.appendChild(element);
+        element.click();
+        document.body.removeChild(element);
+    }
+</script>
+{% endblock %}
